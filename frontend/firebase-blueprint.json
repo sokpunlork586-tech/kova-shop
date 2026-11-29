@@ -1,0 +1,419 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated shopper profile stored privately per Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Shopper display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Shopper email address (PII, owner-only).",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional Google avatar URL.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "CartItemRecord": {
+      "title": "CartItemRecord",
+      "description": "A single shopping bag item persisted in a user's private cartItems subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching parent user document.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "description": "Catalog product identifier.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "description": "URL-safe product slug.",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Product base name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Men", "Women", "Objects"],
+          "description": "Storefront product category.",
+          "maxLength": 20
+        },
+        "colorName": {
+          "type": "string",
+          "description": "Selected color variant label.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "colorHex": {
+          "type": "string",
+          "description": "Hex color swatch value.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "size": {
+          "type": "string",
+          "enum": ["S", "M", "L", "XL", "One Size"],
+          "description": "Selected apparel or object size.",
+          "maxLength": 16
+        },
+        "price": {
+          "type": "number",
+          "description": "Unit price in USD."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Item quantity between 1 and 20."
+        },
+        "imageSrc": {
+          "type": "string",
+          "description": "Relative asset URL for the product studio image.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when item was added."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when item quantity was updated."
+        }
+      },
+      "required": [
+        "userId",
+        "productId",
+        "slug",
+        "name",
+        "category",
+        "colorName",
+        "colorHex",
+        "size",
+        "price",
+        "quantity",
+        "imageSrc",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer checkout order header with PII strictly isolated to the owner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderNumber": {
+          "type": "string",
+          "description": "Formatted order confirmation code.",
+          "minLength": 9,
+          "maxLength": 32,
+          "pattern": "^KV-[0-9]{6}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "cancelled"],
+          "description": "Order lifecycle state; cancelled is terminal.",
+          "maxLength": 20
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Recipient email address (PII).",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Recipient full name (PII).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "address": {
+          "type": "string",
+          "description": "Street shipping address (PII).",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "city": {
+          "type": "string",
+          "description": "Destination city (PII).",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "postalCode": {
+          "type": "string",
+          "description": "Destination postal code (PII).",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "country": {
+          "type": "string",
+          "description": "Destination country.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total units ordered."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Order subtotal in USD."
+        },
+        "shipping": {
+          "type": "number",
+          "description": "Shipping fee in USD."
+        },
+        "total": {
+          "type": "number",
+          "description": "Final order total in USD."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was placed."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was last modified."
+        }
+      },
+      "required": [
+        "userId",
+        "orderNumber",
+        "status",
+        "email",
+        "fullName",
+        "address",
+        "city",
+        "postalCode",
+        "country",
+        "itemCount",
+        "subtotal",
+        "shipping",
+        "total",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderLineItem": {
+      "title": "OrderLineItem",
+      "description": "Individual purchased item stored as a subcollection document under an Order.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "description": "Parent order document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching parent order.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "description": "Purchased product identifier.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "description": "Purchased product slug.",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Product name snapshot at purchase time.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "colorName": {
+          "type": "string",
+          "description": "Color snapshot at purchase time.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "size": {
+          "type": "string",
+          "enum": ["S", "M", "L", "XL", "One Size"],
+          "description": "Size snapshot at purchase time.",
+          "maxLength": 16
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "Unit price in USD at purchase time."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Purchased quantity between 1 and 20."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp matching order creation."
+        }
+      },
+      "required": [
+        "orderId",
+        "userId",
+        "productId",
+        "slug",
+        "name",
+        "colorName",
+        "size",
+        "unitPrice",
+        "quantity",
+        "createdAt"
+      ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Customer support inquiry submitted by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ticketId": {
+          "type": "string",
+          "description": "Support ticket reference.",
+          "minLength": 8,
+          "maxLength": 32,
+          "pattern": "^MSG-[0-9]{4,8}$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Sender full name (PII).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Sender email address (PII).",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "subject": {
+          "type": "string",
+          "description": "Inquiry topic.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "description": "Inquiry message body.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open"],
+          "description": "Initial ticket status.",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was submitted."
+        }
+      },
+      "required": [
+        "userId",
+        "ticketId",
+        "name",
+        "email",
+        "subject",
+        "message",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/cartItems/{itemId}": {
+      "schema": { "$ref": "#/entities/CartItemRecord" },
+      "description": "Synchronized shopping bag items belonging to a specific user."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer order headers with shipping PII restricted strictly to the ordering user."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderLineItem" },
+      "description": "Immutable line items created atomically alongside their parent order."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Customer support inquiries restricted strictly to the submitting user."
+    }
+  }
+}

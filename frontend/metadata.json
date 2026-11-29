@@ -1,0 +1,6 @@
+{
+  "name": "KOVA — Minimalist Apparel & Everyday Objects",
+  "description": "Modern minimalist clothing and everyday objects storefront crafted from heavyweight organic cotton, walnut, and waxed canvas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
