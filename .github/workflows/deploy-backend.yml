@@ -1,0 +1,36 @@
+name: Deploy Backend API (Render)
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["CI Pipeline"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-backend:
+    name: Trigger Render Production Deploy & Health Check
+    runs-on: ubuntu-latest
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    steps:
+      - name: Trigger Render Deploy Hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          test -n "$RENDER_DEPLOY_HOOK_URL" || (echo "Missing RENDER_DEPLOY_HOOK_URL" && exit 1)
+          http_code=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -X POST "$RENDER_DEPLOY_HOOK_URL")
+          echo "Render deploy trigger HTTP status: $http_code"
+          test "$http_code" -ge 200 -a "$http_code" -lt 300
+
+      - name: Verify live /health endpoint (if API_HEALTH_URL configured)
+        if: ${{ vars.API_HEALTH_URL != '' }}
+        env:
+          API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
+        run: |
+          sleep 30
+          curl --fail --retry 5 --retry-delay 10 "$API_HEALTH_URL"

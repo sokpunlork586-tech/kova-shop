@@ -402,3 +402,14 @@ def test_8_payment_methods_selected_from_database_and_checkout_persists(auth_cli
     order_lookup = client.get(f"/api/orders/{order_data['order_number']}")
     assert order_lookup.status_code == 200
     assert order_lookup.json()["payment_reference"] == order_data["payment_reference"]
+
+
+def test_9_health_and_readiness_endpoints_expose_no_secrets(auth_client):
+    client, _ = auth_client
+    health_res = client.get("/health")
+    assert health_res.status_code == 200
+    assert health_res.json() == {"status": "healthy", "service": "kova-api"}
+
+    ready_res = client.get("/health/ready")
+    assert ready_res.status_code == 200
+    assert ready_res.json() == {"status": "ready", "service": "kova-api"}

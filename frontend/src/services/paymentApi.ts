@@ -1,3 +1,4 @@
+import { captureFrontendError } from '../lib/sentry';
 import type {
   CheckoutOrderResponse,
   CheckoutPayload,
@@ -7,9 +8,14 @@ import type {
   PaymentStatusResponse,
 } from '../types/payment';
 
-const API_BASE_URL =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ||
-  'http://127.0.0.1:8000';
+const CONFIGURED_API_BASE_URL =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim().replace(/\/$/, '') ?? '';
+
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+const API_BASE_URL = CONFIGURED_API_BASE_URL || (isLocalHost ? 'http://127.0.0.1:8000' : '');
 
 async function parseErrorDetail(response: Response, fallback: string): Promise<string> {
   try {
@@ -25,16 +31,31 @@ async function requestJson<T>(
   fallbackError: string,
   init?: RequestInit
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      Accept: 'application/json',
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  });
+  if (!API_BASE_URL) {
+    throw new Error(
+      'Backend API URL is not configured. Set VITE_API_BASE_URL to your FastAPI backend URL and redeploy.'
+    );
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers: {
+        Accept: 'application/json',
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        ...init?.headers,
+      },
+    });
+  } catch (error) {
+    captureFrontendError(error, { path, stage: 'network' });
+    throw error;
+  }
   if (!response.ok) {
-    throw new Error(await parseErrorDetail(response, fallbackError));
+    const message = await parseErrorDetail(response, fallbackError);
+    if (response.status >= 500) {
+      captureFrontendError(new Error(message), { path, status: response.status });
+    }
+    throw new Error(message);
   }
   return (await response.json()) as T;
 }

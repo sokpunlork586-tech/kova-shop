@@ -1,9 +1,12 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from .config import get_settings
 from .database import Base, SessionLocal, engine
 from .migrations import apply_sql_migrations
+from .monitoring import init_backend_monitoring
 from .routers import admin_router, auth_router, checkout_router, storefront_router
 from .seed import seed_database
 
@@ -24,6 +27,7 @@ async def lifespan(_: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    init_backend_monitoring(settings)
     app = FastAPI(
         title=settings.app_name,
         version="1.0.0",
@@ -44,13 +48,26 @@ def create_app() -> FastAPI:
     app.include_router(storefront_router)
 
     @app.get("/health")
-    def health() -> dict[str, object]:
+    def health() -> dict[str, str]:
         return {
-            "status": "ok",
-            "database_dialect": engine.dialect.name,
-            "aba_payway_sandbox_mode": not settings.has_live_aba_credentials
-            or settings.aba_payway_sandbox_simulation,
+            "status": "healthy",
+            "service": "kova-api",
         }
+
+    @app.get("/health/ready")
+    def readiness() -> JSONResponse:
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            return JSONResponse(
+                status_code=status.HTTP_200_OK,
+                content={"status": "ready", "service": "kova-api"},
+            )
+        except Exception:
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content={"status": "unavailable", "service": "kova-api"},
+            )
 
     return app
 

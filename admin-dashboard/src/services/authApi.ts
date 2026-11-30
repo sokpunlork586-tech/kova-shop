@@ -1,7 +1,23 @@
+import { captureAdminError } from '../lib/sentry';
 import type { AuthSessionItem, AuthTokenResponse, AuthUser } from '../types/admin';
 
-const API_BASE_URL =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+const CONFIGURED_API_BASE_URL =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim().replace(/\/$/, '') ?? '';
+
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+const API_BASE_URL = CONFIGURED_API_BASE_URL || (isLocalHost ? 'http://127.0.0.1:8000' : '');
+
+function requireApiBaseUrl(): string {
+  if (!API_BASE_URL) {
+    throw new Error(
+      'Backend API URL is not configured. Set VITE_API_BASE_URL in Vercel Environment Variables to your FastAPI backend URL (e.g. https://kova-api.onrender.com) and redeploy.'
+    );
+  }
+  return API_BASE_URL;
+}
 
 let memoryAccessToken: string | null = null;
 let memoryCsrfToken: string | null = null;
@@ -61,6 +77,9 @@ export async function extractApiError(response: Response, fallback: string): Pro
     const body = (await response.json()) as { detail?: string; message?: string };
     return body.detail ?? body.message ?? fallback;
   } catch {
+    if (response.status === 404) {
+      return 'API endpoint not found (404). Verify VITE_API_BASE_URL points to your running FastAPI backend.';
+    }
     return fallback;
   }
 }
@@ -70,7 +89,8 @@ export async function loginAdminRequest(payload: {
   password: string;
   remember_me: boolean;
 }): Promise<AuthTokenResponse> {
-  const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+  const baseUrl = requireApiBaseUrl();
+  const response = await fetch(`${baseUrl}/api/auth/login`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -92,7 +112,8 @@ export async function registerAdminRequest(payload: {
   confirm_password: string;
   invitation_code: string;
 }): Promise<AuthUser> {
-  const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+  const baseUrl = requireApiBaseUrl();
+  const response = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -167,7 +188,8 @@ export async function logoutAdminRequest(): Promise<void> {
 }
 
 export async function forgotPasswordRequest(email: string): Promise<{ ok: boolean; message: string }> {
-  const response = await fetch(`${API_BASE_URL}/api/auth/forgot-password`, {
+  const baseUrl = requireApiBaseUrl();
+  const response = await fetch(`${baseUrl}/api/auth/forgot-password`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ email }),
@@ -183,7 +205,8 @@ export async function resetPasswordRequest(payload: {
   new_password: string;
   confirm_password: string;
 }): Promise<{ ok: boolean; message: string }> {
-  const response = await fetch(`${API_BASE_URL}/api/auth/reset-password`, {
+  const baseUrl = requireApiBaseUrl();
+  const response = await fetch(`${baseUrl}/api/auth/reset-password`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(payload),
@@ -198,6 +221,7 @@ export async function authenticatedFetch(
   path: string,
   init: RequestInit = {}
 ): Promise<Response> {
+  const baseUrl = requireApiBaseUrl();
   const buildHeaders = () => {
     const headers = new Headers(init.headers);
     if (!headers.has('Accept')) headers.set('Accept', 'application/json');
@@ -207,16 +231,22 @@ export async function authenticatedFetch(
     return headers;
   };
 
-  let response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: buildHeaders(),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}${path}`, {
+      ...init,
+      credentials: 'include',
+      headers: buildHeaders(),
+    });
+  } catch (error) {
+    captureAdminError(error, { path, stage: 'network' });
+    throw error;
+  }
 
   if (response.status === 401) {
     const refreshed = await refreshAuthSession();
     if (refreshed) {
-      response = await fetch(`${API_BASE_URL}${path}`, {
+      response = await fetch(`${baseUrl}${path}`, {
         ...init,
         credentials: 'include',
         headers: buildHeaders(),
@@ -224,6 +254,13 @@ export async function authenticatedFetch(
     } else if (unauthorizedHandler) {
       unauthorizedHandler();
     }
+  }
+
+  if (response.status >= 500) {
+    captureAdminError(new Error(`Admin API HTTP ${response.status}`), {
+      path,
+      status: response.status,
+    });
   }
 
   return response;

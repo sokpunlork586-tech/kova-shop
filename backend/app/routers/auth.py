@@ -36,7 +36,7 @@ def _set_auth_cookies(
         value=raw_refresh,
         httponly=True,
         secure=settings.cookie_secure,
-        samesite="lax",
+        samesite=settings.cookie_samesite,
         path="/api/auth",
         max_age=refresh_max_age,
     )
@@ -45,15 +45,25 @@ def _set_auth_cookies(
         value=csrf_token,
         httponly=False,
         secure=settings.cookie_secure,
-        samesite="lax",
+        samesite=settings.cookie_samesite,
         path="/",
         max_age=refresh_max_age,
     )
 
 
 def _clear_auth_cookies(response: Response, settings: Settings) -> None:
-    response.delete_cookie(key=REFRESH_COOKIE_NAME, path="/api/auth", samesite="lax", secure=settings.cookie_secure)
-    response.delete_cookie(key=CSRF_COOKIE_NAME, path="/", samesite="lax", secure=settings.cookie_secure)
+    response.delete_cookie(
+        key=REFRESH_COOKIE_NAME,
+        path="/api/auth",
+        samesite=settings.cookie_samesite,
+        secure=settings.cookie_secure,
+    )
+    response.delete_cookie(
+        key=CSRF_COOKIE_NAME,
+        path="/",
+        samesite=settings.cookie_samesite,
+        secure=settings.cookie_secure,
+    )
 
 
 @router.post("/login", response_model=AuthTokenResponse)

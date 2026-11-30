@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { FIREBASE_PROJECT_ID, FIRESTORE_DATABASE_ID } from '../firebase';
+import { captureFrontendError } from '../lib/sentry';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -50,6 +51,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Application ErrorBoundary caught error:', error, info);
+    captureFrontendError(error, { componentStack: info.componentStack });
   }
 
   render() {

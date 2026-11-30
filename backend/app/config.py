@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 import secrets
+from typing import Literal
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _EPHEMERAL_DEV_JWT_SECRET = secrets.token_urlsafe(48)
@@ -16,9 +17,15 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "KOVA Payment & Order API"
+    app_env: str = "development"
+    app_release: str = "kova-api@1.0.0"
     database_url: str = "sqlite:///./kova_payments.db"
     db_pool_size: int = 5
     db_max_overflow: int = 10
+
+    # Observability & Error Tracking (Sentry)
+    sentry_dsn: str = ""
+    sentry_traces_sample_rate: float = 0.1
 
     # Optional Supabase metadata (server URL & publishable key)
     supabase_url: str = ""
@@ -48,6 +55,7 @@ class Settings(BaseSettings):
     invitation_expire_hours: int = 48
     reset_token_expire_minutes: int = 30
     cookie_secure: bool = False
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     expose_dev_reset_link: bool = False
 
     # Optional legacy admin key header check for non-interactive CLI calls
